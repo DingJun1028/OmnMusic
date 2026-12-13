@@ -5140,6 +5140,10 @@ export default function App() {
                 if (out.length) setNotes(prev => [...prev, ...out]);
               }, 60);
             }
+          } else if (cmd === 0xb0 && note === 64) {
+            // 延音踏板（CC64）狀態記錄：踩放即時回報，供記譜與代理日誌對照
+            const down = vel > 0;
+            if (down !== !!m.sustain) { m.sustain = down; say(down ? "延音踏板踩下。" : "延音踏板放開。"); }
           }
         };
       }
@@ -5925,6 +5929,10 @@ export default function App() {
   const startPracticeRef = useRef(startPractice); startPracticeRef.current = startPractice;
   const stopPracticeRef = useRef(stopPractice); stopPracticeRef.current = stopPractice;
   const practiceActiveRef = useRef(false); practiceActiveRef.current = !!practice?.active;
+  // 錄音時長保護：逾十分鐘自動停止，避免長時間佔用麥克風與記憶體（記譜安全閘）
+  useEffect(() => {
+    if (recording && recSecs >= 600 && stopRef.current) { say("錄音已達十分鐘上限，代理已自動停止錄音（已收錄內容完整保留）。"); stopRef.current(); }
+  }, [recSecs, recording, say]);
   useEffect(() => {
     const onKey = (e) => {
       const tag = (e.target.tagName || "").toLowerCase();
