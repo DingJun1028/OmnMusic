@@ -7919,6 +7919,9 @@ export default function App() {
         body { background: #fff !important; }
       }
       html { scroll-behavior: smooth; }
+      /* RWD 最終補齊：固定字級（防 iOS 橫向膨脹）、防下拉重整干擾錄音 */
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+      body { overscroll-behavior-y: none; }
       ::selection { background: #e0f2fe; }
       /* 介面精緻度：柔光背景、卡片細陰影與標題字距（一體性層次） */
       body { background: radial-gradient(1200px 480px at 50% -8%, rgba(99, 102, 241, 0.10), transparent 62%), linear-gradient(180deg, #f8fafc, #f1f5f9 300px, #f8fafc); background-attachment: fixed; }
