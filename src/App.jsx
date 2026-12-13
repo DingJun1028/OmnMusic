@@ -5957,7 +5957,7 @@ export default function App() {
             </span>
             <div>
               <h1 className="bg-gradient-to-r from-indigo-700 via-slate-800 to-teal-700 bg-clip-text text-sm font-bold tracking-wide text-transparent">琴聲音譜撰寫器</h1>
-              <p className="compact-hide text-[10px] text-slate-400">零算力AI代理 · 全程本機運作</p>
+              <p className="compact-hide text-xs text-slate-400">零算力AI代理 · 全程本機運作</p>
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
@@ -5986,7 +5986,7 @@ export default function App() {
             {liveNote !== null && (
               <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 font-mono font-semibold text-emerald-700">
                 {liveChord || midiToName(liveNote)} · {lastFreq} Hz
-                <span className={`text-[10px] ${conf >= 0.7 ? "text-emerald-600" : conf >= 0.45 ? "text-amber-600" : "text-rose-600"}`} title="偵測信心度">
+                <span className={`text-xs ${conf >= 0.7 ? "text-emerald-600" : conf >= 0.45 ? "text-amber-600" : "text-rose-600"}`} title="偵測信心度">
                   {Math.round(conf * 100)}%
                 </span>
               </span>
@@ -6109,7 +6109,7 @@ export default function App() {
                         : `第二階段 · 擷取彈奏訊號中（${Math.min(3, calib.secs).toFixed(1)} / 3 秒）… 請彈奏幾個音`}
                     </p>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                      <div className={`h-full rounded-full transition-all duration-150 ${calib.phase === "quiet" ? "bg-sky-500" : "bg-rose-500"}`}
+                      <div className={`h-full rounded-full transition-[width] duration-150 ${calib.phase === "quiet" ? "bg-sky-500" : "bg-rose-500"}`}
                         style={{ width: `${Math.min(100, (calib.live / 0.12) * 100)}%` }} />
                     </div>
                   </div>
@@ -6226,7 +6226,7 @@ export default function App() {
                     </span>
                   )}
                   <div className="h-2 flex-1 min-w-[120px] overflow-hidden rounded-full bg-white">
-                    <div className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                    <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
                       style={{ width: `${(practice.idx / practice.total) * 100}%` }} />
                   </div>
                   <span className="font-mono text-xs text-emerald-700">命中 {practice.hits}</span>
@@ -6320,7 +6320,7 @@ export default function App() {
                   <div className="mt-2 flex flex-col gap-1">
                     {libMatch.map((r, i) => (
                       <span key={i} className="text-xs text-slate-600">
-                        {i + 1}. 「{r.title}」連續相符 {r.matchedNotes} 音 — 本曲自第 {r.start + 1} 音起、曲庫自第 {r.pieceStart + 1} 音起，覆蓋本曲 {r.coverage}%
+                        {i + 1}. 「{r.title}」連續相符 {r.matchedNotes} 音，本曲自第 {r.start + 1} 音起、曲庫自第 {r.pieceStart + 1} 音起，覆蓋本曲 {r.coverage}%
                       </span>
                     ))}
                     <span className="text-[10px] text-slate-400">比對基準：音級間隔序列（移調不變），容許單一半音內之偵測漂移。</span>
@@ -7823,7 +7823,6 @@ export default function App() {
             <button onClick={() => setBpm(b => Math.max(40, b - 5))} aria-label="降 5 BPM" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 select-none">−</button>
             <span className="min-w-[54px] text-center text-sm font-bold text-slate-800">{bpm}<span className="ml-0.5 text-[10px] font-medium text-slate-400">BPM</span></span>
             <button onClick={() => setBpm(b => Math.min(220, b + 5))} aria-label="升 5 BPM" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 select-none">＋</button>
-            <span className="text-[9px] text-slate-400">BPM</span>
           </div>
           <div className="mx-1 flex items-center gap-1 rounded-full border border-slate-200 px-2 py-1" title="播放速度（試聽／音樂盒／組曲播放適用，50%–100% 慢速試聽）">
             <button onClick={() => setPlayRate(r => Math.max(0.5, Math.round((r - 0.1) * 10) / 10))} aria-label="調慢播放速度" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 select-none">−</button>
