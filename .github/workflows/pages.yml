@@ -1,4 +1,4 @@
-# Deploy trigger: 2026-12-13 重新觸發部署
+# Deploy trigger: 2026-12-13 第三次觸發（同步最新介面修正）
 name: Deploy to GitHub Pages
 
 on:
