@@ -5110,14 +5110,14 @@ export default function App() {
           const cmd = e.data[0] & 0xf0, note = e.data[1], vel = e.data[2];
           const m = midiRef.current;
           if (cmd === 0x90 && vel > 0) {
-            m.hold[note] = performance.now();
+            m.hold[note] = { t: performance.now(), vel };
             try { toneAt(ensureAudioCtx(), midiToFreq(note), 0.25, 0.2); } catch (err) {}
           } else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) {
-            const st = m.hold[note];
-            if (st !== undefined) {
-              const holdMs = performance.now() - st;
+            const hv = m.hold[note];
+            if (hv !== undefined) {
+              const holdMs = performance.now() - hv.t;
               // 和絃堆疊：同時按下（起音 90ms 內）之鍵俟全數離鍵後合併為和絃音符
-              (m.pending = m.pending || []).push({ midi: note, start: st, beats: Math.max(0.25, (holdMs * bpmRef.current) / 60000), grace: holdMs < 110 });
+              (m.pending = m.pending || []).push({ midi: note, start: hv.t, beats: Math.max(0.25, (holdMs * bpmRef.current) / 60000), grace: holdMs < 110, vel: hv.vel });
               delete m.hold[note];
               if (m.flushTimer) clearTimeout(m.flushTimer);
               m.flushTimer = setTimeout(() => {
@@ -5127,15 +5127,15 @@ export default function App() {
                 const groups = [];
                 let g = null;
                 for (const it of items) {
-                  if (!g || it.start - g.start > 90) { g = { start: it.start, midis: [it.midi], beats: it.beats, grace: it.grace }; groups.push(g); }
-                  else { g.midis.push(it.midi); g.beats = Math.max(g.beats, it.beats); g.grace = g.grace && it.grace; }
+                  if (!g || it.start - g.start > 90) { g = { start: it.start, midis: [it.midi], beats: it.beats, grace: it.grace, vel: it.vel }; groups.push(g); }
+                  else { g.midis.push(it.midi); g.beats = Math.max(g.beats, it.beats); g.grace = g.grace && it.grace; if (it.vel != null) g.vel = g.vel != null ? (g.vel + it.vel) / 2 : it.vel; }
                 }
                 const out = groups.map(gr => {
                   const midis = [...new Set(gr.midis)].sort((a, b) => a - b);
                   const base = midis.length > 1
                     ? { midi: midis[0], beats: gr.beats, chord: midis.slice(1) }
                     : { midi: midis[0], beats: gr.beats };
-                  return gr.grace ? { ...base, grace: true } : base;
+                  return { ...(gr.grace ? { ...base, grace: true } : base), ...(gr.vel != null ? { vel: Math.round(gr.vel) } : {}) };
                 });
                 if (out.length) setNotes(prev => [...prev, ...out]);
               }, 60);
@@ -5309,6 +5309,17 @@ export default function App() {
     });
     say(`已套用 ${dynSug.length} 個力度建議（開端、高潮與結尾），Ctrl+Z 可復原。`);
   }, [dynSug, withUndo, say]);
+  // MIDI 力度記譜：電鋼琴直連之鍵速力度一鍵轉為力度標記（可復原）
+  const applyMidiVel = useCallback(() => {
+    const picks = notes.map((n, i) => ({ n, i })).filter(x => x.n.vel != null);
+    if (!picks.length) { say("目前樂譜無 MIDI 力度紀錄（需以電鋼琴直連記譜後使用）。"); return; }
+    const mk = picks.map(x => ({ at: x.i, text: x.n.vel >= 100 ? "f" : x.n.vel >= 80 ? "mf" : x.n.vel >= 55 ? "mp" : "p" }));
+    withUndo(ns => ns, undefined, prev => {
+      const next = prev.filter(d => !mk.some(s => s.at === d.at));
+      return [...next, ...mk].sort((a, b) => a.at - b.at);
+    });
+    say(`已依 MIDI 力度套用 ${mk.length} 個力度標記（p／mp／mf／f），Ctrl+Z 可復原。`);
+  }, [notes, withUndo, say]);
   const toggleGrace = useCallback(() => {
     if (selected < 0) return;
     withUndo(ns => ns.map((n, i) => i === selected ? (n.grace ? { ...n, grace: undefined } : { ...n, grace: true }) : n));
@@ -6073,6 +6084,8 @@ export default function App() {
                 <input type="checkbox" checked={midiOn} onChange={e => toggleMidi(e.target.checked)} />
                 電鋼琴 MIDI 直連
               </label>
+              <button onClick={applyMidiVel} title="將電鋼琴直連記錄之鍵速力度轉為力度標記"
+                className="col-span-2 justify-self-center rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-200 sm:col-span-1 sm:justify-self-start">MIDI 力度 → 標記</button>
               <div className="col-span-2 rounded-xl bg-white/70 px-3 py-2 shadow-sm sm:col-span-2">
                 <div className="flex items-center gap-2 text-xs text-slate-600">
                   <span className="font-semibold">自建設定 · 錄音靈敏度</span>
