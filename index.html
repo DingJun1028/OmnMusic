@@ -584,6 +584,9 @@ app: "H4sIAAAAAAAAA+y9eVcU17ow/n8+xU7fJL9uaRqaQUkjunA68T1q8qrHe+9icZKiu4AKPaW6QD
 (async function () {
   var root = document.getElementById("root");
   function fail(msg) { root.innerHTML = "<div style=\"padding:2rem;text-align:center;\">載入失敗：" + msg + "</div>"; }
+  window.addEventListener("error", function (ev) { try { fail("執行錯誤：" + (ev.message || String(ev.error))); } catch (e2) {} });
+  window.addEventListener("unhandledrejection", function (ev) { try { fail("非同步錯誤：" + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason))); } catch (e2) {} });
+  setTimeout(function () { if (root.innerHTML.indexOf("載入中") >= 0) { fail("逾時未載入完成（20 秒）。DecompressionStream：" + (window.DecompressionStream ? "支援" : "不支援")); } }, 20000);
   try {
     var order = ["react", "reactdom", "recharts", "tailwind", "app"];
     for (var i = 0; i < order.length; i++) {
