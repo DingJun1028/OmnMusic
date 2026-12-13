@@ -1,4 +1,4 @@
-# Deploy trigger: 2026-12-13 第三次觸發（同步最新介面修正）
+# Deploy trigger: 2026-12-13 第四次觸發（部署 CI 自動建置之 app payload）
 name: Deploy to GitHub Pages
 
 on:
