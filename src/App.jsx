@@ -4334,6 +4334,7 @@ export default function App() {
   const [voice, setVoice] = useState(false);
   const [gate, setGate] = useState(init.settings?.gate ?? 0.015);
   const [a4, setA4] = useState(init.settings?.a4 ?? 440); A4_REF = a4; // 參考音準（同步模組層頻率換算）
+  const [quickStart, setQuickStart] = useState(!!init.settings?.quickStart); // 快速啟動：錄音略過三秒倒數
   const [night, setNight] = useState(!!init.settings?.night);
   const [bigText, setBigText] = useState(!!init.settings?.bigText); // 大字模式（root 字級放大）
   const [dual, setDual] = useState(!!init.settings?.dual);
@@ -4354,9 +4355,10 @@ export default function App() {
   const autoStopRef = useRef(autoStop);
   const voiceRef = useRef(voice);
   const gateRef = useRef(gate);
+  const quickStartRef = useRef(quickStart);
   const rateRef = useRef(playRate);
   const pcsRef = useRef(MAJOR_IV);
-  bpmRef.current = bpm; polyRef.current = poly; autoStopRef.current = autoStop; voiceRef.current = voice; gateRef.current = gate; rateRef.current = playRate;
+  bpmRef.current = bpm; polyRef.current = poly; autoStopRef.current = autoStop; voiceRef.current = voice; gateRef.current = gate; quickStartRef.current = quickStart; rateRef.current = playRate;
 
   const say = useCallback((msg) => {
     const time = new Date().toLocaleTimeString("zh-TW", { hour12: false });
@@ -4380,11 +4382,11 @@ export default function App() {
   // 持久化（防抖）
   useEffect(() => {
     const id = setTimeout(() => {
-      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, a4: a4, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
+      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, a4: a4, quickStart: quickStart, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
       if (!ok) say("本機儲存空間不足，代理已改為僅保存樂譜資料（不含原始錄音）。");
     }, 400);
     return () => clearTimeout(id);
-  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, a4, night, playRate, bigText, title, composer, say]);
+  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, a4, quickStart, night, playRate, bigText, title, composer, say]);
 
   // 行動裝置回頂端浮鈕：捲動逾四百八十像素顯示
   const [showTop, setShowTop] = useState(false);  useEffect(() => {
@@ -4680,9 +4682,12 @@ export default function App() {
       an.current = ac.current.createAnalyser();
       an.current.fftSize = 4096;
       src.connect(an.current);
-      setStatus("3"); await new Promise(r => setTimeout(r, 800));
-      setStatus("2"); await new Promise(r => setTimeout(r, 800));
-      setStatus("1"); await new Promise(r => setTimeout(r, 800));
+      if (quickStartRef.current) { setStatus("錄音中：請彈奏鋼琴旋律"); }
+      else {
+        setStatus("3"); await new Promise(r => setTimeout(r, 800));
+        setStatus("2"); await new Promise(r => setTimeout(r, 800));
+        setStatus("1"); await new Promise(r => setTimeout(r, 800));
+      }
       recStart.current = performance.now();
       cur.current = null;
       stable.current = 0;
@@ -6066,6 +6071,10 @@ export default function App() {
               <label className="flex items-center gap-1.5 text-sm text-slate-600">
                 <input type="checkbox" checked={metronome} onChange={e => { setMetronome(e.target.checked); say(e.target.checked ? "已啟用節拍器輔助錄音。" : "已停用節拍器。"); }} />
                 節拍器
+              </label>
+              <label className="flex items-center gap-1.5 text-sm text-slate-600" title="啟用後略過三秒倒數，錄音立即開始">
+                <input type="checkbox" checked={quickStart} onChange={e => { setQuickStart(e.target.checked); say(e.target.checked ? "已啟用快速啟動：錄音略過三秒倒數。" : "已恢復三秒倒數，預備後再開始。"); }} />
+                快速啟動
               </label>
               <span className="col-span-2 mt-1 text-[10px] font-bold uppercase tracking-widest text-amber-500/80 sm:col-span-1 sm:ml-2 sm:self-center">偵測</span>
               <label className="flex items-center gap-1.5 text-sm text-slate-600">
