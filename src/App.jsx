@@ -4335,6 +4335,7 @@ export default function App() {
   const [gate, setGate] = useState(init.settings?.gate ?? 0.015);
   const [a4, setA4] = useState(init.settings?.a4 ?? 440); A4_REF = a4; // 參考音準（同步模組層頻率換算）
   const [quickStart, setQuickStart] = useState(!!init.settings?.quickStart); // 快速啟動：錄音略過三秒倒數
+  const [metroSub, setMetroSub] = useState(init.settings?.metroSub ?? 1); // 節拍器細分拍：1=四分、2=八分
   const [night, setNight] = useState(!!init.settings?.night);
   const [bigText, setBigText] = useState(!!init.settings?.bigText); // 大字模式（root 字級放大）
   const [dual, setDual] = useState(!!init.settings?.dual);
@@ -4356,9 +4357,10 @@ export default function App() {
   const voiceRef = useRef(voice);
   const gateRef = useRef(gate);
   const quickStartRef = useRef(quickStart);
+  const metroSubRef = useRef(metroSub);
   const rateRef = useRef(playRate);
   const pcsRef = useRef(MAJOR_IV);
-  bpmRef.current = bpm; polyRef.current = poly; autoStopRef.current = autoStop; voiceRef.current = voice; gateRef.current = gate; quickStartRef.current = quickStart; rateRef.current = playRate;
+  bpmRef.current = bpm; polyRef.current = poly; autoStopRef.current = autoStop; voiceRef.current = voice; gateRef.current = gate; quickStartRef.current = quickStart; metroSubRef.current = metroSub; rateRef.current = playRate;
 
   const say = useCallback((msg) => {
     const time = new Date().toLocaleTimeString("zh-TW", { hour12: false });
@@ -4382,11 +4384,11 @@ export default function App() {
   // 持久化（防抖）
   useEffect(() => {
     const id = setTimeout(() => {
-      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, a4: a4, quickStart: quickStart, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
+      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, a4: a4, quickStart: quickStart, metroSub: metroSub, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
       if (!ok) say("本機儲存空間不足，代理已改為僅保存樂譜資料（不含原始錄音）。");
     }, 400);
     return () => clearTimeout(id);
-  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, a4, quickStart, night, playRate, bigText, title, composer, say]);
+  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, a4, quickStart, metroSub, night, playRate, bigText, title, composer, say]);
 
   // 行動裝置回頂端浮鈕：捲動逾四百八十像素顯示
   const [showTop, setShowTop] = useState(false);  useEffect(() => {
@@ -4662,13 +4664,22 @@ export default function App() {
     const ctx = ac.current;
     if (!ctx) return;
     metroBeatRef.current = 0;
+    const sub = metroSubRef.current || 1; // 細分拍：1=四分拍、2=八分拍
     metroRef.current = setInterval(() => {
       // 強弱拍：每小節第一拍加重；音頻 1800/2200Hz 高於偵測上限（1400Hz），
-      // 避免節拍器聲音被麥克風誤判為音高
-      const accent = metroBeatRef.current % meterRef.current === 0;
-      toneAt(ctx, accent ? 2200 : 1800, 0.06, accent ? 0.2 : 0.1);
+      // 避免節拍器聲音被麥克風誤判為音高；八分細分拍較輕（0.05）以區分層次
+      const tk = metroBeatRef.current;
+      if (sub === 2) {
+        const isQuarter = tk % 2 === 0;
+        const beat = tk / 2;
+        const accent = isQuarter && beat % meterRef.current === 0;
+        toneAt(ctx, accent ? 2200 : 1800, 0.06, accent ? 0.2 : isQuarter ? 0.1 : 0.05);
+      } else {
+        const accent = tk % meterRef.current === 0;
+        toneAt(ctx, accent ? 2200 : 1800, 0.06, accent ? 0.2 : 0.1);
+      }
       metroBeatRef.current++;
-    }, 60000 / bpmRef.current);
+    }, 60000 / (bpmRef.current * sub));
   }, [metronome]);
 
   const start = useCallback(async () => {
@@ -5072,11 +5083,20 @@ export default function App() {
       // 步進模式不啟動節拍器（不計節奏，節拍器反而干擾慢練）
       p.mbeat = 0;
       if (metronome && !stepMode) {
+        const sub = metroSubRef.current || 1; // 與錄音節拍器同步之細分拍
         p.metro = setInterval(() => {
-          const accent = p.mbeat % meterRef.current === 0;
-          try { toneAt(p.ac, accent ? 2200 : 1800, 0.06, accent ? 0.2 : 0.1); } catch (e) {}
+          const tk = p.mbeat;
+          if (sub === 2) {
+            const isQuarter = tk % 2 === 0;
+            const beat = tk / 2;
+            const accent = isQuarter && beat % meterRef.current === 0;
+            try { toneAt(p.ac, accent ? 2200 : 1800, 0.06, accent ? 0.2 : isQuarter ? 0.1 : 0.05); } catch (e) {}
+          } else {
+            const accent = tk % meterRef.current === 0;
+            try { toneAt(p.ac, accent ? 2200 : 1800, 0.06, accent ? 0.2 : 0.1); } catch (e) {}
+          }
           p.mbeat++;
-        }, 60000 / bpmRef.current);
+        }, 60000 / (bpmRef.current * sub));
       }
       say(stepMode
         ? `教學模式（步進）啟動${hand ? `（${hand === "L" ? "左手" : "右手"}聲部）` : ""}：逐音慢練，彈對正確音後才前進，不限時、不計節奏。`
@@ -6075,6 +6095,10 @@ export default function App() {
               <label className="flex items-center gap-1.5 text-sm text-slate-600" title="啟用後略過三秒倒數，錄音立即開始">
                 <input type="checkbox" checked={quickStart} onChange={e => { setQuickStart(e.target.checked); say(e.target.checked ? "已啟用快速啟動：錄音略過三秒倒數。" : "已恢復三秒倒數，預備後再開始。"); }} />
                 快速啟動
+              </label>
+              <label className="flex items-center gap-1.5 text-sm text-slate-600" title="節拍器以八分音符細分噠滴（音量較輕），輔助複雜節奏練習；錄音與教學模式同步適用">
+                <input type="checkbox" checked={metroSub === 2} onChange={e => { setMetroSub(e.target.checked ? 2 : 1); say(e.target.checked ? "節拍器已切換為八分細分拍。" : "節拍器已切回四分拍。"); }} />
+                八分細分拍
               </label>
               <span className="col-span-2 mt-1 text-[10px] font-bold uppercase tracking-widest text-amber-500/80 sm:col-span-1 sm:ml-2 sm:self-center">偵測</span>
               <label className="flex items-center gap-1.5 text-sm text-slate-600">
