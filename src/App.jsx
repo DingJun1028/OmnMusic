@@ -8044,3 +8044,4 @@ export default function App() {
     </>
   );
 }
+// 建置觸發標記：2026-12-13（CI 自動建置管線首次運行，重建 app payload）
