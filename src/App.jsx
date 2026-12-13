@@ -26,12 +26,13 @@ const DOTTED_BASE = { 0.75: 0.5, 1.5: 1, 3: 2 };
 const STEP = 7;
 const STORE_KEY = "piano-score-writer-v3";
 
+let A4_REF = 440; // 參考音準 A4（Hz）：鋼琴調音偏差或特殊音準場合可調，偵測與播放同步套用
 function freqToMidi(f) {
   if (!f || f < 40 || f > 4200) return null;
-  const m = Math.round(69 + 12 * Math.log2(f / 440));
+  const m = Math.round(69 + 12 * Math.log2(f / A4_REF));
   return m >= 21 && m <= 108 ? m : null;
 }
-function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function midiToFreq(m) { return A4_REF * Math.pow(2, (m - 69) / 12); }
 function midiToName(m) { return NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
 function isBlack(m) { return NOTE_NAMES[((m % 12) + 12) % 12].includes("#"); }
 function midiToAbc(m) {
@@ -4332,6 +4333,7 @@ export default function App() {
   const [poly, setPoly] = useState(false);
   const [voice, setVoice] = useState(false);
   const [gate, setGate] = useState(init.settings?.gate ?? 0.015);
+  const [a4, setA4] = useState(init.settings?.a4 ?? 440); A4_REF = a4; // 參考音準（同步模組層頻率換算）
   const [night, setNight] = useState(!!init.settings?.night);
   const [bigText, setBigText] = useState(!!init.settings?.bigText); // 大字模式（root 字級放大）
   const [dual, setDual] = useState(!!init.settings?.dual);
@@ -4378,11 +4380,11 @@ export default function App() {
   // 持久化（防抖）
   useEffect(() => {
     const id = setTimeout(() => {
-      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
+      const ok = saveStore(pieces, notes, marks, dyn, suites, practiceLog, earLog, { gate: gateRef.current, a4: a4, night: night, dual: dual, playRate: playRate, bigText: bigText, title: title, composer: composer });
       if (!ok) say("本機儲存空間不足，代理已改為僅保存樂譜資料（不含原始錄音）。");
     }, 400);
     return () => clearTimeout(id);
-  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, night, playRate, bigText, title, composer, say]);
+  }, [pieces, notes, marks, dyn, suites, practiceLog, earLog, gate, a4, night, playRate, bigText, title, composer, say]);
 
   // 行動裝置回頂端浮鈕：捲動逾四百八十像素顯示
   const [showTop, setShowTop] = useState(false);  useEffect(() => {
@@ -5985,7 +5987,7 @@ export default function App() {
             )}
             {liveNote !== null && (
               <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 font-mono font-semibold text-emerald-700">
-                {liveChord || midiToName(liveNote)} · {lastFreq} Hz
+                {liveChord || midiToName(liveNote)} · {lastFreq} Hz{(() => { const rf = midiToFreq(liveNote); const ct = lastFreq > 0 && rf > 0 ? Math.round(1200 * Math.log2(lastFreq / rf)) : 0; return Math.abs(ct) >= 10 ? ` · ${ct > 0 ? "+" : ""}${ct}¢` : ""; })()}
                 <span className={`text-xs ${conf >= 0.7 ? "text-emerald-600" : conf >= 0.45 ? "text-amber-600" : "text-rose-600"}`} title="偵測信心度">
                   {Math.round(conf * 100)}%
                 </span>
@@ -6073,6 +6075,17 @@ export default function App() {
                   <span className="w-12 text-right font-mono">{gate.toFixed(3)}</span>
                 </div>
                 <p className="mt-1 text-[10px] text-slate-400">安靜環境調低以捕捉弱音；吵雜環境調高以濾除背景音。設定自動保存。</p>
+              </div>
+              <div className="col-span-2 rounded-xl bg-white/70 px-3 py-2 shadow-sm sm:col-span-2">
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <span className="font-semibold">自建設定 · 參考音準 A4</span>
+                  <input type="range" min={430} max={450} step={0.5} value={a4}
+                    onChange={e => { const v = +e.target.value; setA4(v); A4_REF = v; }}
+                    onPointerUp={() => say(`參考音準 A4 已設為 ${a4} Hz，偵測與播放同步套用。`)}
+                    className="flex-1 accent-amber-500" aria-label="參考音準 A4" />
+                  <span className="w-12 text-right font-mono">{a4.toFixed(1)}</span>
+                </div>
+                <p className="mt-1 text-[10px] text-slate-400">標準 440 Hz；鋼琴調至 442/443 或歷史音準場合據實調整，音高偵測、哼唱歸調與播放音準一併套用。設定自動保存。</p>
               </div>
               {/* 自動校正精靈 */}
               <div className="col-span-2 rounded-xl bg-white/70 px-3 py-2 shadow-sm sm:col-span-2">
